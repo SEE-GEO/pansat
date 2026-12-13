@@ -32,6 +32,12 @@ PRODUCTS = {
     "satellite.gpm.l2a_clim_gprofnnv1_gcomw1_amsr2_v08a": ('GPM_2AGPROFGCOMW1AMSR2_CLIM', '08'),
     "satellite.gpm.l1c_r_xcal2016c_gpm_gmi_v08a": ('GPM_1CGPMGMI_R', '08'),
     "satellite.gpm.l1c_xcal2016v_gcomw1_amsr2_v08a": ('GPM_1CGCOMW1AMSR2', '08'),
+    "satellite.gpm.l1c_xcal2021v_f17_ssmis_v07b": ('GPM_1CF17SSMIS', '07'),
+    "satellite.gpm.l1c_xcal2021v_f18_ssmis_v07b": ('GPM_1CF18SSMIS', '07'),
+    "satellite.gpm.l1c_xcal2019v_noaa20_atms_v07a": ('GPM_1CNOAA20ATMS', '07'),
+    "satellite.gpm.l1c_xcal2019v_noaa20_atms_v08a": ('GPM_1CNOAA20ATMS', '08'),
+    "satellite.gpm.l1c_xcal2019v_metopb_mhs_v08a": ('GPM_1CMETOPBMHS', '08'),
+    "satellite.gpm.merged_ir": ('GPM_MERGIR', '1'),
 }
 
 
