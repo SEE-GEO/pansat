@@ -75,6 +75,7 @@ def all_products() -> List["Product"]:
     from pansat.products.reanalysis import ibtracks
     from pansat.products.satellite.noaa import gaasp
     from pansat.products.stations import wegener_net
+    from pansat.products.satellite import earth_care
 
     return list(Product.PRODUCTS.values())
 
