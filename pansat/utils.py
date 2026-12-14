@@ -559,25 +559,58 @@ def resample_data_binned(
     return xr.Dataset(resampled)
 
 
+def _get_fill_value(dtype: np.dtype):
+    """
+    Fill value for resampled data of a given type.
+    """
+    if np.issubdtype(dtype, np.floating) or np.issubdtype(dtype, np.complexfloating):
+        return np.nan
+    if np.issubdtype(dtype, np.datetime64) or np.issubdtype(dtype, np.timedelta64):
+        return np.array("NaT", dtype=dtype)
+    if dtype == np.bool_:
+        return False
+    if dtype == np.int8:
+        return -1
+    if np.issubdtype(dtype, np.signedinteger):
+        return -9999
+    if np.issubdtype(dtype, np.unsignedinteger):
+        return np.iinfo(dtype).max
+    raise ValueError(f"Resampling of data with dtype '{dtype}' is not supported.")
+
+
 def resample_unique(
-        dataset,
+        dataset: xr.Dataset,
         target_grid,
         maximum_distance: float = 5e3,
-        new_dims: Tuple[str, str] = ("latitude", "longitude"),
-        unique: bool = False
+        new_dims: Tuple[str, ...] = ("latitude", "longitude"),
 ) -> xr.Dataset:
     """
     Resample dataset to target grid but match each input sample to at most one grid
     position.
 
+    Each input sample is assigned to its nearest target pixel if that pixel lies
+    within 'maximum_distance'. If several input samples are assigned to the same
+    target pixel, the pixel takes the values of the closest one. Each input sample
+    thus appears at most once in the output, and target pixels without an assigned
+    sample are set to the fill value of the variable's type: NaN for floating point,
+    NaT for datetime and timedelta, -1 for int8, -9999 for other signed integers,
+    the maximum value for unsigned integers, and False for booleans.
+
     Args:
-        dataset: xr.Dataset containing data to resample to global grid.
-        target_grid: A pyresample.AreaDefinition defining the global grid
-            to which to resample the data.
+        dataset: xr.Dataset containing the data to resample. It must contain
+            'latitude' and 'longitude' variables either as coordinates of a
+            regular grid (dimensions 'latitude' and 'longitude') or as variables
+            sharing the spatial dimensions of the data (e.g. a swath or a track).
+        target_grid: A pyresample.AreaDefinition or SwathDefinition defining the
+            target grid, or a tuple (lons, lats) of arrays of target coordinates.
+        maximum_distance: The maximum distance in meters between an input sample
+            and the target pixel it is assigned to.
+        new_dims: The names of the spatial dimensions of the resampled data. If the
+            target is a regular latitude-longitude grid, the first one is used for
+            latitude and the second one for longitude.
 
     Return:
-        An xarray.Dataset containing the give dataset resampled to
-        the global grid.
+        An xarray.Dataset containing the given dataset resampled to the target grid.
     """
     lons = dataset.longitude.data
     lats = dataset.latitude.data
@@ -585,89 +618,106 @@ def resample_unique(
     if ("latitude" in dataset.dims) and ("longitude" in dataset.dims):
         dataset = dataset.transpose("latitude", "longitude", ...)
         lons, lats = np.meshgrid(lons, lats)
+        spatial_dims = ("latitude", "longitude")
     else:
         spatial_dims = dataset.latitude.dims
         dataset = dataset.transpose(*spatial_dims, ...)
 
-
     if isinstance(target_grid, tuple):
         lons_t, lats_t = target_grid
-        shape = lons_t.shape
+        lons_t = np.asarray(lons_t)
+        lats_t = np.asarray(lats_t)
     else:
         lons_t, lats_t = target_grid.get_lonlats()
-        shape = target_grid.shape
+    shape = lons_t.shape
 
-    valid_pixels = (
-        (lons_t >= np.nanmin(lons))
-        * (lons_t <= np.nanmax(lons))
-        * (lats_t >= np.nanmin(lats))
-        * (lats_t <= np.nanmax(lats))
-    )
+    # Restrict the search to target pixels in the bounding box of the input data,
+    # extended by the maximum distance so that input samples near its edges are
+    # assigned to their actual nearest target pixel.
+    lat_min, lat_max = np.nanmin(lats), np.nanmax(lats)
+    lon_min, lon_max = np.nanmin(lons), np.nanmax(lons)
+    margin_lat = maximum_distance / 111e3
+    max_abs_lat = min(max(abs(lat_min), abs(lat_max)) + margin_lat, 89.0)
+    margin_lon = margin_lat / np.cos(np.deg2rad(max_abs_lat))
+    valid_pixels = (lats_t >= lat_min - margin_lat) * (lats_t <= lat_max + margin_lat)
+    # Skip the longitude restriction for data crossing the antimeridian.
+    if lon_max - lon_min < 180.0:
+        valid_pixels *= (lons_t >= lon_min - margin_lon) * (lons_t <= lon_max + margin_lon)
+    valid_pixels &= np.isfinite(lons_t) & np.isfinite(lats_t)
+    target_indices = np.flatnonzero(valid_pixels)
 
-    swath = SwathDefinition(lons=lons, lats=lats)
-    target = SwathDefinition(lons=lons_t[valid_pixels], lats=lats_t[valid_pixels])
+    # Find the nearest target pixel of each input sample: the target pixels act as
+    # the source of the neighbor search, the input samples as its target.
+    input_indices = np.zeros(0, dtype=np.int64)
+    output_indices = np.zeros(0, dtype=np.int64)
+    if target_indices.size > 0:
+        swath = SwathDefinition(lons=lons, lats=lats)
+        target = SwathDefinition(
+            lons=lons_t.ravel()[target_indices], lats=lats_t.ravel()[target_indices]
+        )
+        valid_target, valid_input, neighbors, distances = kd_tree.get_neighbour_info(
+            target, swath, radius_of_influence=maximum_distance, neighbours=1
+        )
+        target_indices = target_indices[valid_target]
+        input_indices = np.flatnonzero(valid_input)
+        neighbors = neighbors.ravel()[valid_input]
+        distances = distances.ravel()[valid_input]
 
-    info = kd_tree.get_neighbour_info(
-        target, swath, radius_of_influence=maximum_distance, neighbours=1
-    )
-    ind_out, ind_in, inds, _ = info
+        # Input samples without a target pixel within the maximum distance have
+        # the number of valid target pixels as index.
+        found = neighbors < target_indices.size
+        input_indices = input_indices[found]
+        neighbors = neighbors[found]
+        distances = distances[found]
 
+        # For each target pixel keep only the closest input sample.
+        order = np.argsort(distances, kind="stable")
+        _, first = np.unique(neighbors[order], return_index=True)
+        selected = order[first]
+        input_indices = input_indices[selected]
+        output_indices = target_indices[neighbors[selected]]
 
     resampled = {}
-
-    if np.isclose(lats_t[:, 0], lats_t[:, 1]).all():
+    regular = (
+        lats_t.ndim == 2
+        and np.allclose(lats_t, lats_t[:, :1], equal_nan=True)
+        and np.allclose(lons_t, lons_t[:1, :], equal_nan=True)
+    )
+    if regular:
         resampled["latitude"] = (new_dims[0], lats_t[:, 0])
         resampled["longitude"] = (new_dims[1], lons_t[0, :])
     else:
         resampled["latitude"] = (new_dims, lats_t)
         resampled["longitude"] = (new_dims, lons_t)
 
-
+    n_spatial = lons.ndim
+    n_input = lons.size
+    n_output = lons_t.size
     for var in dataset:
         if var in ["latitude", "longitude"]:
             continue
+        dims = dataset[var].dims
         data = dataset[var].data
 
-        if data.ndim == 0:
-            resampled[var] = data
-            continue
+        if dims[:n_spatial] != tuple(spatial_dims):
+            # Variables defined along the first spatial dimension only, such as a
+            # scan time of a swath, are broadcast to the full spatial dimensions.
+            if n_spatial > 1 and dims == spatial_dims[:1]:
+                data = np.broadcast_to(data[:, None], lons.shape)
+                dims = tuple(spatial_dims)
+            else:
+                # Variables without spatial dimensions are copied as is.
+                resampled[var] = (dims, data)
+                continue
 
-        if data.ndim == 1 and lons.ndim > 1:
-            data = np.broadcast_to(data[:, None], lons.shape)
-
-        dtype = data.dtype
-        if np.issubdtype(dtype, np.datetime64):
-            fill_value = np.datetime64("NaT")
-        elif dtype == np.int8:
-            fill_value = -1
-        elif np.issubdtype(dtype, np.integer):
-            fill_value = -9999
-        else:
-            fill_value = np.nan
-
-        target_shape = target.shape
-        #if data.ndim > lons.ndim:
-        #    target_shape = target_shape + data.shape[lons.ndim:]
-
-        shape_orig = data.shape[lons.ndim:]
-        data_flat = data.reshape(lons.shape +  (-1,))
-        data_r = kd_tree.get_sample_from_neighbour_info(
-            "nn", target_shape, data_flat, ind_in, ind_out, inds, fill_value=fill_value
+        extra_shape = data.shape[n_spatial:]
+        data_flat = data.reshape((n_input,) + extra_shape)
+        data_r = np.full((n_output,) + extra_shape, _get_fill_value(data.dtype), dtype=data.dtype)
+        data_r[output_indices] = data_flat[input_indices]
+        resampled[var] = (
+            tuple(new_dims) + dims[n_spatial:],
+            data_r.reshape(shape + extra_shape),
         )
-        data_r = data_r.reshape((-1,) + shape_orig)
-
-        data_full = np.zeros(shape + data.shape[lons.ndim :], dtype=dtype)
-        if np.issubdtype(dtype, np.floating):
-            data_full = np.nan * data_full
-        elif np.issubdtype(dtype, np.datetime64):
-            data_full[:] = np.datetime64("NaT")
-        elif dtype == np.int8:
-            data_full[:] = -1
-        else:
-            data_full[:] = -9999
-
-        data_full[valid_pixels] = data_r
-        resampled[var] = (new_dims + dataset[var].dims[lons.ndim :], data_full)
 
     return xr.Dataset(resampled)
 
