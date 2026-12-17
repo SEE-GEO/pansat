@@ -305,12 +305,16 @@ class GOESProduct(FilenameRegexpMixin, Product):
             raise RuntimeError(
                 f"The file {rec.filename} does not have an associated cloud path."
             )
+        data = None
         try:
             with rec.provider.open_remote(rec) as remote_data:
                 data = xr.open_dataset(remote_data, engine="h5netcdf")
                 yield data
+        except Exception as exc:
+            raise exc
         finally:
-            data.close()
+            if data is not None:
+                data.close()
 
 
     def render_satpy(self, recs: Union[FileRecord, List[FileRecord]], dataset: str, area: Optional[AreaDefinition] = None) -> xr.Dataset:

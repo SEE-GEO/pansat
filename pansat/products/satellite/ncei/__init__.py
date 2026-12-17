@@ -18,3 +18,5 @@ from .ssmi import (
 from .patmosx import patmosx, patmosx_asc, patmosx_des
 
 from .isccp import isccp_hgg, isccp_hgm, isccp_hxg
+
+from .cmorph import cmorph_8km_30min

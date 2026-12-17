@@ -46,6 +46,8 @@ class NASAPPSProvider(DiscreteProviderDay):
         if not product.name.startswith("satellite.gpm"):
             return False
         if hasattr(product, "level") and product.level.startswith("1"):
+            if hasattr(product, "ite_string"):
+                return False
             return True
         elif product.algorithm.startswith("gprof"):
             return True
@@ -130,6 +132,7 @@ class NASAPPSProvider(DiscreteProviderDay):
             raise ValueError(
                 "The PPS data provider currently only support level 1, GPROF, and IMERG products."
             )
+
 
         url = "https://arthurhouhttps.pps.eosdis.nasa.gov/gpmdata" + rel_url
         auth = accounts.get_identity("NASA PPS")

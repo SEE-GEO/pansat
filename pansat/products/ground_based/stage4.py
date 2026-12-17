@@ -56,12 +56,30 @@ def load_stage4_monthly_tar(tar_path: Path) -> xr.Dataset:
         with tarfile.open(tar_path) as month_tar:
             month_tar.extractall(path=tmpdir)
 
+        print(sorted(list(tmpdir.glob("*"))))
+
         # Loop over daily ST4.YYYYMMDD tar files
         for daily_tar in sorted(tmpdir.glob("ST4.*")):
             if not tarfile.is_tarfile(daily_tar):
                 continue
             with tarfile.open(daily_tar) as day_tar:
                 day_tar.extractall(path=tmpdir)
+
+        for grib_file in sorted(list(tmpdir.glob("st4_conus*01h.grb2"))):
+            print(grib_file)
+            ds = xr.load_dataset(
+                grib_file,
+                engine="cfgrib",
+                backend_kwargs={"indexpath": ""},
+                decode_timedelta=False
+            )
+            ds = ds.rename(tp="surface_precip")
+            ds["surface_precip"] = ds.surface_precip.astype(np.float32)
+            # Add timestamp from filename
+            time = to_datetime64(datetime.strptime(grib_file.name.split(".")[1], "%Y%m%d%H"))
+            ds = ds.expand_dims(time=[time])
+            datasets.append(ds)
+
 
         # Loop over all hourly .Z files
         for arch_file in sorted(tmpdir.glob("ST4.*.01h.*")):

@@ -743,7 +743,6 @@ class ProductDescription(ConfigParser):
                 time_range = TimeRange(start_time, end_time)
 
                 lons, lats = self.load_lonlats(file_handle, context=context, slcs=slcs)
-
                 geom = _geometry_from_coords(lons, lats)
 
                 if len(dim_names) == 1:

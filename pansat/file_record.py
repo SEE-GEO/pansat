@@ -223,6 +223,7 @@ class FileRecord:
             destination.mkdir(parents=True, exist_ok=True)
 
         new_rec = self.provider.download(self, destination=destination)
+        new_rec.local_path = new_rec.local_path.absolute()
         self.local_path = new_rec.local_path
 
         try:

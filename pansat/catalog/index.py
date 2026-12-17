@@ -33,7 +33,6 @@ from pansat import database
 LOGGER = logging.getLogger(__file__)
 
 
-
 def find_pansat_catalog(path):
     """
     Walks down the directory tree starting from a given path and looks
@@ -686,6 +685,9 @@ def _find_matches_rec(
         index_data_r.start_time < end_time
     )
     selected = index_data_r.loc[matches]
+    if index_data_l.geometry.iloc[0] is None:
+        return []
+
     matches = selected.intersects(index_data_l.geometry.iloc[0])
     granules_r = _dataframe_to_granules(prod_r, selected.loc[matches])
 

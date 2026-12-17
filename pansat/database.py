@@ -250,7 +250,7 @@ class IndexData:
         self._data = data_updated
 
         geom = diff["geometry"].apply(
-            lambda x: zlib.compress(shapely.wkb.dumps(x))
+            lambda x: x if x is None else zlib.compress(shapely.wkb.dumps(x))
         )
         diff = pd.DataFrame(
             diff.drop(columns="geometry"),

@@ -76,6 +76,7 @@ def all_products() -> List["Product"]:
     from pansat.products.satellite.noaa import gaasp
     from pansat.products.stations import wegener_net
     from pansat.products.satellite import earth_care
+    from pansat.products import jaxa
 
     return list(Product.PRODUCTS.values())
 

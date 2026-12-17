@@ -25,6 +25,7 @@ _PRODUCTS = {
     "satellite.meteosat.l1b_msg_seviri": "EO:EUM:DAT:MSG:HRSEVIRI",
     "satellite.meteosat.l1b_msg_seviri_io": "EO:EUM:DAT:MSG:HRSEVIRI-IODC",
     "satellite.meteosat.l1b_rs_msg_seviri": "EO:EUM:DAT:MSG:MSG15-RSS",
+    "satellite.meteosat.l1b_mtg_fci": "EO:EUM:DAT:0665",
 }
 
 

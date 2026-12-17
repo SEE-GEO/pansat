@@ -320,6 +320,7 @@ def resample_data(
         data = data[valid_pixels_source]
 
         dtype = data.dtype
+        print(var, dtype)
         if np.issubdtype(dtype, np.datetime64):
             fill_value = np.datetime64("NaT")
         elif dtype == np.int8:

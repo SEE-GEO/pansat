@@ -46,18 +46,21 @@ GOES_AWS_PRODUCTS = [
 
 class GOESAWSProvider(DiscreteProviderDay):
     """
-    Dataprovider class for product available from NOAA GOES16 bucket on Amazon
+    Dataprovider class for product available from NOAA GOES bucket on Amazon
     AWS.
     """
 
     bucket_name = "noaa-goes"
 
-    def __init__(self, series_index):
+    def __init__(
+            self,
+            series_index: int
+    ):
         """
-        Create new NOAA GOES16 provider.
+        Create new NOAA GOES provider.
 
         Args:
-            product: The product to download.
+            series_index: The GOES series index identifying the specific GOES satellite.
         """
         super().__init__()
         self._client = None
@@ -125,25 +128,6 @@ class GOESAWSProvider(DiscreteProviderDay):
         self.cache.pop(prefix)
         return recs
 
-    def _get_request_url(self, product, time, filename):
-        """
-        Get the URL for requesting a given file.
-        """
-        instr_str = product.instrument.upper()
-        lvl_str = f"L{product.level}"
-        prod_str = f"{product.product_name.capitalize}"
-        reg_str = product.region.upper()
-        folder = f"{instr_str}-{lvl_str}-{prod_str}{reg_str}"
-
-        time = to_datetime(time)
-        year = time.year
-        day = int(time.strftime("%j"))
-        hour = time.hour
-
-        url = f"https://noaa-goes{self.product.series_index}.s3.amazonaws.com/"
-        url += f"{folder}/{year}/{day}/{hour:02}/{filename}"
-        return url
-
     def find_files_by_day(self, product, date):
         """
         Return list of available files for a given day of a year.
@@ -187,8 +171,6 @@ class GOESAWSProvider(DiscreteProviderDay):
         with open(destination, "wb") as output_file:
             response = self.client.get_object(Bucket=bucket, Key=obj)
             output_file.write(response['Body'].read())
-            #config = TransferConfig(use_threads=False)
-            #self.client.download_fileobj(bucket, obj, output_file, Config=config)
 
         new_rec = copy(rec)
         new_rec.local_path = destination
@@ -198,6 +180,7 @@ class GOESAWSProvider(DiscreteProviderDay):
     @contextmanager
     def open_remote(self, rec: FileRecord):
         fs = s3fs.S3FileSystem(anon=True)
+        print(rec.cloud_path)
         with fs.open(rec.cloud_path, "rb") as data:
             yield data
 
