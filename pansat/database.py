@@ -207,12 +207,15 @@ class IndexData:
         """
         Creates the table that will hold the file records.
         """
-        if not self.db_path.exists():
-            meta = MetaData()
-            self.table = get_table(self.product, metadata=meta)
-            meta.create_all(self.engine)
-        else:
-            self.table = get_table(self.product)
+        meta = MetaData()
+        self.table = get_table(self.product, metadata=meta)
+        meta.create_all(self.engine)
+        #if not self.db_path.exists():
+        #    meta = MetaData()
+        #    self.table = get_table(self.product, metadata=meta)
+        #    meta.create_all(self.engine)
+        #else:
+        #    self.table = get_table(self.product)
 
 
     def __len__(self):
