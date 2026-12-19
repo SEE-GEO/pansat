@@ -18,8 +18,6 @@ from pansat.file_record import FileRecord
 from pansat.granule import Granule
 from pansat.products import GranuleProduct, FilenameRegexpMixin
 from pansat.products.product_description import ProductDescription
-import pansat.download.providers as providers
-from pansat.exceptions import NoAvailableProvider
 from pansat import geometry
 from pansat.time import TimeRange
 

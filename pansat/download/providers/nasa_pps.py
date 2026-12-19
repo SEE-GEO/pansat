@@ -45,9 +45,11 @@ class NASAPPSProvider(DiscreteProviderDay):
     def provides(self, product):
         if not product.name.startswith("satellite.gpm"):
             return False
-        if product.level.startswith("1"):
+        if hasattr(product, "level") and product.level.startswith("1"):
             return True
         elif product.algorithm.startswith("gprof"):
+            return True
+        elif product.algorithm.startswith("corra"):
             return True
         elif product.algorithm.startswith("3imerg"):
             return True
@@ -122,6 +124,8 @@ class NASAPPSProvider(DiscreteProviderDay):
             rel_url = rel_url + f"/gprof"
         elif product.algorithm.lower().startswith("3imerg"):
             rel_url = rel_url + f"/imerg"
+        elif product.algorithm.lower().startswith("corra"):
+            rel_url = rel_url + f"/radar"
         else:
             raise ValueError(
                 "The PPS data provider currently only support level 1, GPROF, and IMERG products."
@@ -129,6 +133,8 @@ class NASAPPSProvider(DiscreteProviderDay):
 
         url = "https://arthurhouhttps.pps.eosdis.nasa.gov/gpmdata" + rel_url
         auth = accounts.get_identity("NASA PPS")
+
+        print("URL :: ", url)
 
         session = cache.get_session()
         response = session.get(url, auth=auth)
@@ -141,7 +147,6 @@ class NASAPPSProvider(DiscreteProviderDay):
             if exc.response.status_code == 404:
                 pass
 
-
         files = set()
         for match in product.filename_regexp.finditer(response.text):
             files.add(match.group(0))
@@ -149,6 +154,7 @@ class NASAPPSProvider(DiscreteProviderDay):
             FileRecord.from_remote(product, self, url + f"/{fname}", fname)
             for fname in files
         ]
+        print(recs)
         return recs
 
     def download(
