@@ -9,9 +9,6 @@ from pathlib import Path
 from typing import List, Optional
 import os
 
-import numpy as np
-import matplotlib.pyplot as pl
-
 import earthaccess
 
 from pansat.download import accounts
@@ -19,6 +16,7 @@ from pansat.file_record import FileRecord
 from pansat.geometry import Geometry
 from .data_provider import DataProvider
 from pansat.products import Product
+from pansat.products.satellite import nsidc
 from pansat.time import TimeRange
 
 
@@ -33,6 +31,16 @@ PRODUCTS = {
     "satellite.gpm.l1c_r_xcal2016c_gpm_gmi_v08a": ('GPM_1CGPMGMI_R', '08'),
     "satellite.gpm.l1c_xcal2016v_gcomw1_amsr2_v08a": ('GPM_1CGCOMW1AMSR2', '08'),
 }
+
+# All sensor/frequency/grid combinations of NSIDC-0630 share the same CMR
+# collection, so they are added in bulk rather than listed individually.
+PRODUCTS.update(
+    {
+        product.name: ("NSIDC-0630", "2")
+        for product in vars(nsidc).values()
+        if isinstance(product, nsidc.NSIDC0630Product)
+    }
+)
 
 
 def get_url(granule) -> str:
@@ -117,9 +125,13 @@ class EarthAccessProvider(DataProvider):
         recs = []
         for granule in granules:
             url = get_url(granule)
-            rec = FileRecord.from_remote(
-                product, self, url, url.split("/")[-1],
-            )
+            filename = url.split("/")[-1]
+            # Several products, e.g. the sensor/frequency/grid variants of
+            # NSIDC-0630, share the same CMR collection and can therefore
+            # only be distinguished by filename.
+            if not product.matches(filename):
+                continue
+            rec = FileRecord.from_remote(product, self, url, filename)
             recs.append(rec)
 
         return recs

@@ -21,7 +21,7 @@ import xarray as xr
 import pansat
 from pansat import products
 from pansat.file_record import FileRecord
-from pansat.time import TimeRange
+from pansat.time import TimeRange, to_datetime64
 from pansat.products import Granule
 from pansat.products import Product, GranuleProduct, FilenameRegexpMixin
 from pansat.products.product_description import ProductDescription
@@ -202,9 +202,11 @@ class GPMProduct(FilenameRegexpMixin, GranuleProduct):
             rec = FileRecord(rec)
 
         with HDF5File(rec.local_path, "r") as file_handle:
-            return self.description.to_xarray_dataset(
+            data = self.description.to_xarray_dataset(
                 file_handle, context=globals(), slcs=slcs
             )
+        return data
+
 
     def get_granules(self, rec):
         from pansat.formats.hdf5 import HDF5File

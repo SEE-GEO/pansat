@@ -69,13 +69,16 @@ def all_products() -> List["Product"]:
     from pansat.products.satellite import meteosat
     from pansat.products.satellite import modis
     from pansat.products.satellite import ncei
+    from pansat.products.satellite import nsidc
     from pansat.products.satellite import persiann
     from pansat.products.satellite import ccic
     from pansat.products.reanalysis import merra
     from pansat.products.reanalysis import ibtracks
+    from pansat.products.model import gfs
     from pansat.products.satellite.noaa import gaasp
     from pansat.products.stations import wegener_net
     from pansat.products.satellite import earth_care
+    from pansat.products.stations import inmet
 
     return list(Product.PRODUCTS.values())
 

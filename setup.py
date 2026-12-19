@@ -46,6 +46,7 @@ setuptools.setup(
         "scipy",
         "lxml",
         "netcdf4",
+        "earthaccess",
     ],
     python_requires=">=3.7",
     entry_points={"console_scripts": ["pansat=pansat.cli:pansat_cli"]},

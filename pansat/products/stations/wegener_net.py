@@ -69,7 +69,7 @@ class WegenerNetStationFile(FilenameRegexpMixin, Product):
         super().__init__()
 
         self.filename_regexp = re.compile(
-            rf"WN_L2_V[\d_]*_H+D_St\d+_([\w\d\-]*)_([\w\d\-]*)_UTC.csv"
+            rf"WN_L2_V[\d_]*_[HDM]+D_St\d+_([\w\d\-]*)_([\w\d\-]*)_UTC.csv"
         )
 
     @property

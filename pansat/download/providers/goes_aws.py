@@ -107,7 +107,6 @@ class GOESAWSProvider(DiscreteProviderDay):
                 if "Contents" in response:
                     for cont in response["Contents"]:
                         urls.append(cont["Key"])
-
                 try:
                     kwargs["ContinuationToken"] = response["NextContinuationToken"]
                 except KeyError:
@@ -122,7 +121,6 @@ class GOESAWSProvider(DiscreteProviderDay):
                 cloud_path=cloud_path
             )
             recs.append(rec)
-        self.cache.pop(prefix)
         return recs
 
     def _get_request_url(self, product, time, filename):
