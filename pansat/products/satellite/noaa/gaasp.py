@@ -29,14 +29,18 @@ class GAASPProduct(FilenameRegexpMixin, GranuleProduct):
     Class representing GAASP products.
     """
 
-    def __init__(self):
-        self._name = "l1b_gcomw1_amsr2"
+    def __init__(
+            self,
+            satellite: str,
+            sensor: str
+    ):
+        self._name = f"l1b_{satellite.lower()}_{sensor.lower()}"
         module_path = Path(__file__).parent
         self.product_description = ProductDescription(
-            module_path / "l1b_gaasp_gcomw1_amsr2.ini"
+            module_path / f"l1b_gaasp_{satellite.lower()}_{sensor.lower()}.ini"
         )
         self.filename_regexp = re.compile(
-            rf"GAASP-L1B_v\dr\d_GW1_s(\d*)_e(\d*)_c(\d*).h5"
+            rf"GAASP-L1B_v\dr\d_{satellite}_s(\d*)_e(\d*)_c(\d*).h5"
         )
         GranuleProduct.__init__(self)
 
@@ -224,18 +228,14 @@ def load_tbs_low_res_amsr2(
         A numpy.ndarray containing the loaded data.
     """
     low_res_chans = [
-        "6.9GHz,H",
-        "6.9GHz,V",
-        "7.3GHz,H",
-        "7.3GHz,V",
-        "10.7GHz,H",
         "10.7GHz,V",
-        "18.7GHz,H",
+        "10.7GHz,H",
         "18.7GHz,V",
-        "23.8GHz,H",
+        "18.7GHz,H",
         "23.8GHz,V",
-        "36.5GHz,H",
+        "23.8GHz,H",
         "36.5GHz,V",
+        "36.5GHz,H",
     ]
     low_res_chans = [f"Brightness Temperature ({freq})" for freq in low_res_chans]
     return load_channels(file_handle, low_res_chans, slices=slices)
@@ -254,8 +254,8 @@ def load_tbs_89a_amsr2(file_handle: h5py.File, slices: Optional[Tuple[slice]] = 
         A numpy.ndarray containing the loaded data.
     """
     chans = [
-        "89.0GHz-A,H",
         "89.0GHz-A,V",
+        "89.0GHz-A,H",
     ]
     chans = [f"Brightness Temperature ({freq})" for freq in chans]
     return load_channels(file_handle, chans, slices=slices)
@@ -274,8 +274,8 @@ def load_tbs_89b_amsr2(file_handle: h5py.File, slices: Optional[Tuple[slice]] = 
         A numpy.ndarray containing the loaded data.
     """
     chans = [
-        "89.0GHz-B,H",
         "89.0GHz-B,V",
+        "89.0GHz-B,H",
     ]
     chans = [f"Brightness Temperature ({freq})" for freq in chans]
     return load_channels(file_handle, chans, slices=slices)
@@ -293,9 +293,28 @@ def load_scan_time_amsr2(vrbl, slices=None) -> np.ndarray:
     Return:
         A datetime64 array containing the absolute scan time.
     """
-    if slices is None:
-        slices = slice(0, None)
-    d_t = vrbl.__getitem__(slices).astype("timedelta64[s]")
+    fill_value = vrbl.attrs.get("_FillValue", None)
+    offset = vrbl.attrs.get("offset", None)
+    scale_factor = vrbl.attrs.get("scale_factor", None)
+
+    if slices is not None:
+        raw = np.array(vrbl.__getitem__(slices))
+    else:
+        raw = np.array(vrbl)
+
+    if not fill_value is None:
+        mask = raw == fill_value
+
+    if not scale_factor is None:
+        raw = raw * scale_factor
+
+    if not offset is None:
+        raw = raw + offset
+
+    if not fill_value is None:
+        raw[mask] = np.nan
+
+    d_t = raw.astype("timedelta64[s]")
     return np.datetime64("1993-01-01T00:00:00") + d_t
 
 
@@ -363,5 +382,192 @@ def load_spacecraft_alt(vrbl, slices=None) -> np.ndarray:
     return alt
 
 
-l1b_gaasp_gcomw1_amsr2 = GAASPProduct()
-l1b_gcomw1_amsr2 = l1b_gaasp_gcomw1_amsr2
+l1b_gaasp_gw1_amsr2 = GAASPProduct("GW1", "amsr2")
+l1b_gaasp_ggw_amsr3 = GAASPProduct("ggw", "amsr3")
+
+
+def load_tbs_10_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 10GHz channels.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "10.25GHz,V",
+        "10.25GHz,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_18_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 18.7 GHz channels.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "18.7GHz,V",
+        "18.7GHz,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_23_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 23 GHz channels.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "23.8GHz,V",
+        "23.8GHz,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_36_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 36.5 GHz channels.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "36.5GHz,V",
+        "36.5GHz,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_89a_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 89 GHz A channel.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "89.0GHz-A,V",
+        "89.0GHz-A,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_89b_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 89 GHz B channel.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "89.0GHz-B,V",
+        "89.0GHz-B,H",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_165_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 165 GHz channel.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "165.5GHz,V",
+    ]
+    chans = [f"Uncorrected Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def load_tbs_183_amsr3(file_handle: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Load Tbs from AMSR3 183 GHz channel.
+
+    Args:
+        file_handle: File handle pointing to the opened HDF5 file from which
+            to load the data.
+        slices: Optional tuples of slices to use to subset the data to load.
+
+    Return:
+        A numpy.ndarray containing the loaded data.
+    """
+    chans = [
+        "183.31GHz+-3Hz,V",
+        "183.31GHz+-7Hz,V",
+    ]
+    chans = [f"Brightness Temperature ({freq})" for freq in chans]
+    return load_channels(file_handle, chans, slices=slices)
+
+
+def apply_scaling(vrbl: h5py.File, slices: Optional[Tuple[slice]] = None):
+    """
+    Apply scale factor, offset and fill value.
+    """
+    fill_value = vrbl.attrs.get("_FillValue", None)
+    offset = vrbl.attrs.get("offset", None)
+    scale_factor = vrbl.attrs.get("scale_factor", None)
+
+    if slices is not None:
+        raw = np.array(vrbl.__getitem__(slices))
+    else:
+        raw = np.array(vrbl)
+
+    if not fill_value is None:
+        mask = raw == fill_value
+
+    if not scale_factor is None:
+        raw = raw * scale_factor
+
+    if not offset is None:
+        raw = raw + offset
+
+    if not fill_value is None:
+        raw[mask] = np.nan
+
+    return raw
